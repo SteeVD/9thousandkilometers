@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Nine Thousand Kilometers — Stephen &amp; Andrea</title>
+<style>
+  :root{ --ink:#f2ecf4; --rose:#e8899a; --gold:#e9c46a; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;
+    font-family:Georgia,'Times New Roman',serif;color:var(--ink)}
+  #wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+  canvas#game{image-rendering:pixelated;image-rendering:crisp-edges;width:100%;height:100%;object-fit:contain}
+  #vignette{position:absolute;inset:0;pointer-events:none;z-index:5;
+    background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,10,.35) 100%)}
+
+  /* ---------- Title ---------- */
+  #title{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;transition:opacity 1s ease;
+    background:radial-gradient(120% 90% at 50% 110%, #3a1e3f 0%, #231436 40%, #0b1026 100%)}
+  #title.hidden{opacity:0;pointer-events:none}
+  .stars-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .star{position:absolute;background:#fff;border-radius:50%;opacity:.7;animation:twinkle 3s infinite}
+  @keyframes twinkle{0%,100%{opacity:.2}50%{opacity:.85}}
+  #arc-wrap{width:min(520px,86vw);margin-bottom:4px}
+  #arc-wrap svg{width:100%;height:auto;overflow:visible}
+  .city-label{font-size:11px;fill:#cbbfd6;letter-spacing:.14em;text-transform:uppercase}
+  .arc-path{fill:none;stroke:var(--rose);stroke-width:1.6;stroke-dasharray:5 6;animation:dash 22s linear infinite;opacity:.9}
+  @keyframes dash{to{stroke-dashoffset:-440}}
+  .city-dot{fill:var(--gold)}
+  .mid-heart{animation:beat 1.8s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+  @keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.25)}24%{transform:scale(1)}}
+  h1{font-size:clamp(28px,6vw,50px);font-weight:normal;letter-spacing:.04em;margin:2px 0 6px}
+  h1 em{font-style:italic;color:var(--rose)}
+  .subtitle{font-size:clamp(13px,2.2vw,16px);color:#c8bcd4;font-style:italic;margin-bottom:24px}
+  .mission{font-size:12.5px;color:#a99cbc;font-family:Verdana,sans-serif;max-width:440px;
+    line-height:1.6;margin-bottom:24px;padding:0 18px}
+  .mission b{color:var(--gold);font-weight:normal}
+  .choose-label{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#9d8fb0;
+    margin-bottom:14px;font-family:Verdana,sans-serif}
+  #cards{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;padding:0 16px}
+  .card{width:200px;padding:18px 14px 16px;border:1px solid rgba(232,137,154,.35);border-radius:10px;
+    background:rgba(255,255,255,.045);cursor:pointer;transition:all .25s ease}
+  .card:hover,.card:focus-visible{background:rgba(232,137,154,.12);border-color:var(--rose);
+    transform:translateY(-4px);outline:none}
+  .card canvas{width:64px;height:96px;image-rendering:pixelated;margin-bottom:8px}
+  .card .name{font-size:20px;margin-bottom:2px}
+  .card .place{font-size:12px;color:#b9abc9;font-family:Verdana,sans-serif}
+  .hint{margin-top:24px;font-size:12px;color:#8d80a0;font-family:Verdana,sans-serif}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:12px;left:12px;z-index:10;display:none;align-items:center;gap:14px;
+    background:rgba(10,12,28,.6);border:1px solid rgba(255,255,255,.12);border-radius:10px;
+    padding:8px 14px;font-size:14px}
+  #hud.on{display:flex}
+  #dist b{color:var(--gold);font-weight:normal}
+  #letters-hud{color:#f0c9d3;border-left:1px solid rgba(255,255,255,.15);padding-left:14px;font-size:13px}
+
+  /* biome name card */
+  #biome-card{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:9;
+    font-size:clamp(18px,3.4vw,26px);font-style:italic;letter-spacing:.12em;color:#fff;
+    text-shadow:0 2px 10px rgba(0,0,0,.6);opacity:0;transition:opacity 1.2s ease;pointer-events:none}
+  #biome-card.on{opacity:.95}
+
+  #toast{position:absolute;bottom:16%;left:50%;transform:translateX(-50%) translateY(10px);z-index:12;
+    font-style:italic;font-size:14px;color:#fdeef2;background:rgba(30,16,32,.8);
+    border:1px solid rgba(232,137,154,.5);border-radius:10px;padding:9px 18px;opacity:0;
+    transition:all .45s ease;pointer-events:none;text-align:center;max-width:80vw}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* touch controls */
+  #touch-ui{position:absolute;inset:auto 0 0 0;z-index:11;display:none;justify-content:space-between;
+    padding:0 4vw 4vh;pointer-events:none}
+  #touch-ui.on{display:flex}
+  .tbtn{pointer-events:auto;width:64px;height:64px;border-radius:50%;border:1px solid rgba(255,255,255,.3);
+    background:rgba(10,12,28,.4);color:#fff;font-size:24px;display:flex;align-items:center;
+    justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none}
+  .tgroup{display:flex;gap:14px}
+
+  /* ---------- Meeting ---------- */
+  #meet{position:absolute;inset:0;z-index:15;display:none;align-items:center;justify-content:center;
+    flex-direction:column;text-align:center;pointer-events:none;
+    background:radial-gradient(ellipse at center,transparent 35%,rgba(11,16,38,.6) 100%);
+    opacity:0;transition:opacity 2s ease}
+  #meet.on{display:flex;pointer-events:auto}
+  #meet.vis{opacity:1}
+  #meet h2{font-size:clamp(24px,5vw,42px);font-weight:normal;margin-bottom:10px}
+  #meet h2 em{font-style:italic;color:var(--rose)}
+  #meet p{font-size:clamp(14px,2.4vw,17px);color:#e8dff0;font-style:italic;max-width:520px;
+    padding:0 20px;line-height:1.6}
+  #meet button{margin-top:26px;font-family:Georgia,serif;font-size:15px;letter-spacing:.08em;
+    color:var(--ink);background:transparent;border:1px solid var(--rose);border-radius:8px;
+    padding:10px 26px;cursor:pointer}
+  #meet button:hover{background:rgba(232,137,154,.2)}
+  .pixheart{width:0.95em;height:auto;vertical-align:-0.06em}
+
+  /* ---------- Pause ---------- */
+  #pause-btn{position:absolute;top:12px;right:12px;z-index:11;display:none;width:38px;height:38px;
+    border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(10,12,28,.6);
+    color:#cfd; color:var(--ink);font-size:13px;align-items:center;justify-content:center;
+    cursor:pointer;user-select:none;-webkit-user-select:none}
+  #pause-btn.on{display:flex}
+  #pause{position:absolute;inset:0;z-index:18;display:none;flex-direction:column;align-items:center;
+    justify-content:center;gap:10px;background:rgba(8,10,24,.72);backdrop-filter:blur(2px)}
+  #pause.on{display:flex}
+  #pause h2{font-size:clamp(22px,4vw,32px);font-weight:normal;letter-spacing:.1em;margin-bottom:8px}
+  #pause button{font-family:Georgia,serif;font-size:15px;letter-spacing:.08em;color:var(--ink);
+    background:transparent;border:1px solid rgba(232,137,154,.6);border-radius:8px;
+    padding:10px 34px;cursor:pointer;min-width:170px}
+  #pause button:hover{background:rgba(232,137,154,.18)}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="480" height="270"></canvas></div>
+<div id="vignette"></div>
+
+<!-- ======== TITLE ======== -->
+<div id="title">
+  <div class="stars-layer" id="stars-layer"></div>
+  <div id="arc-wrap">
+    <svg viewBox="0 0 560 150">
+      <path class="arc-path" d="M 70 38 Q 280 148 490 66"/>
+      <circle class="city-dot" cx="70" cy="38" r="4"/>
+      <circle class="city-dot" cx="490" cy="66" r="4"/>
+      <text class="city-label" x="70" y="22" text-anchor="middle">Colorado</text>
+      <text class="city-label" x="490" y="50" text-anchor="middle">Buenos Aires</text>
+      <path class="mid-heart" fill="#e8899a"
+        d="M280 100 c -6 -8 -18 -5 -18 4 c 0 8 12 13 18 19 c 6 -6 18 -11 18 -19 c 0 -9 -12 -12 -18 -4 z"/>
+    </svg>
+  </div>
+  <h1>Nine Thousand <em>Kilometers</em></h1>
+  <div class="choose-label">Choose your traveler</div>
+  <div id="cards">
+    <div class="card" id="card-stephen" tabindex="0" role="button">
+      <canvas width="16" height="24"></canvas>
+      <div class="name">Stephen</div>
+      <div class="place">Colorado, USA</div>
+    </div>
+    <div class="card" id="card-andrea" tabindex="0" role="button">
+      <canvas width="16" height="24"></canvas>
+      <div class="name">Andrea</div>
+      <div class="place">Buenos Aires, Argentina</div>
+    </div>
+  </div>
+  <div class="hint">&#8592;/&#8594; move · Space jump · Esc pause</div>
+</div>
+
+<!-- ======== HUD & overlays ======== -->
+<div id="hud">
+  <div id="dist"></div>
+  <div id="letters-hud">&#9993; <span id="letters-count">0</span>/10</div>
+</div>
+<div id="biome-card"></div>
+<div id="toast"></div>
+<div id="touch-ui">
+  <div class="tgroup">
+    <div class="tbtn" id="btn-left">&#9664;</div>
+    <div class="tbtn" id="btn-right">&#9654;</div>
+  </div>
+  <div class="tbtn" id="btn-jump">&#10514;</div>
+</div>
+
+<!-- ======== PAUSE ======== -->
+<div id="pause-btn" title="Pause">&#10073;&#10073;</div>
+<div id="pause">
+  <h2>Paused</h2>
+  <button id="resume">resume</button>
+  <button id="restart">restart</button>
+</div>
+
+<!-- ======== MEETING ======== -->
+<div id="meet">
+  <h2 id="meet-title"></h2>
+  <p id="meet-text"></p>
+  <button id="again">walk it again</button>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============ CONSTANTS ============ */
+const VW=480, VH=270;
+const WORLD = 11000;                 // px, whole journey (short & sweet)
+const TOTAL_KM = 9400;
+const N_LETTERS = 10;
+const GRAV = 760, JUMP_V = 275;
+const WALK = 230;
+
+const CHARS = {
+  stephen:{ name:'Stephen', hair:'#d7b25a', skin:'#e8b48f', shirt:'#b03a48',
+            shirt2:'#8e2e3a', pants:'#3a4a6b', longHair:false, emblem:false },
+  andrea: { name:'Andrea',  hair:'#3a2a1e', skin:'#d9a072', shirt:'#75aadb',
+            shirt2:'#5a8cbf', pants:'#2e2e38', longHair:true,  emblem:true }
+};
+// Letter notes intentionally blank for now — fill in later.
+const NOTES = new Array(N_LETTERS).fill('');
+
+/* ============ BIOMES (Colorado -> Buenos Aires order) ============ */
+const BIOMES = [
+ {name:'The Rockies',      sky:['#33406e','#f0a8a0'], far:'#6d7aa6', mid:'#49568a',
+  ground:'#88b878', dirt:'#5d7a54', decor:'pine', part:'snow',  amp:46, stars:0.25},
+ {name:'The Sonoran Desert',sky:['#7fc4e8','#f7e3b0'], far:'#d18f5f', mid:'#b8703f',
+  ground:'#e8c078', dirt:'#c49a55', decor:'cactus', part:'dust', amp:26, stars:0},
+ {name:'The Jungle',       sky:['#5aa8c8','#bfe0c0'], far:'#3f7a63', mid:'#2b5644',
+  ground:'#57a04b', dirt:'#3a6e35', decor:'palmwild', part:'leaf', amp:20, stars:0},
+ {name:'The Caribbean Coast',sky:['#5fb0d8','#ffd9a0'], far:'#4f8fb8', mid:'#3f7aa8',
+  ground:'#f0dca8', dirt:'#d8bf85', decor:'palm', part:'none',  amp:8,  stars:0, sea:true},
+ {name:'The Andes',        sky:['#4a3f78','#c88fa0'], far:'#8a76a8', mid:'#5c4d85',
+  ground:'#a8b8a8', dirt:'#7d8d80', decor:'rock', part:'snow',  amp:56, stars:0.35},
+ {name:'The Pampas',       sky:['#6a4f88','#f0b070'], far:'#8f6f5f', mid:'#6f584f',
+  ground:'#d8b860', dirt:'#b09244', decor:'grass', part:'firefly', amp:12, stars:0.4},
+ {name:'Buenos Aires',     sky:['#1a1f3f','#584068'], far:'#262b4e', mid:'#363b60',
+  ground:'#5a5a68', dirt:'#45454f', decor:'lamp', part:'firefly', amp:4, stars:1, city:true},
+];
+
+/* ============ TITLE DRESSING ============ */
+const starsLayer=document.getElementById('stars-layer');
+for(let i=0;i<80;i++){
+  const s=document.createElement('div'); s.className='star';
+  const sz=Math.random()<0.85?1.5:2.5;
+  s.style.width=s.style.height=sz+'px';
+  s.style.left=Math.random()*100+'%'; s.style.top=Math.random()*100+'%';
+  s.style.animationDelay=(Math.random()*3)+'s';
+  starsLayer.appendChild(s);
+}
+
+/* ============ UTIL ============ */
+function h1i(i){ let n=(i|0)*374761393+668265263; n=(n^(n>>13))*1274126177; return ((n^(n>>16))&0x7fffffff)/0x7fffffff; }
+function noise1(x){ const i=Math.floor(x), f=x-i, u=f*f*(3-2*f); return h1i(i)*(1-u)+h1i(i+1)*u; }
+function fbm1(x){ return noise1(x)*0.55 + noise1(x*2.3+13)*0.3 + noise1(x*5.1+71)*0.15; }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function hexRGB(h){ return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; }
+function mixHex(a,b,t){
+  const A=hexRGB(a),B=hexRGB(b);
+  return `rgb(${Math.round(lerp(A[0],B[0],t))},${Math.round(lerp(A[1],B[1],t))},${Math.round(lerp(A[2],B[2],t))})`;
+}
+
+/* ============ BIOME BLENDING ============ */
+let biomeOrder = BIOMES;   // reversed if playing Andrea
+function biomeAt(x){       // returns {a,b,t,idx} blended pair
+  const p = clamp(x/WORLD, 0, 0.9999);
+  const f = p*(biomeOrder.length-1);
+  const i = Math.floor(f);
+  return {a:biomeOrder[i], b:biomeOrder[Math.min(i+1,biomeOrder.length-1)], t:smooth01(f-i), idx:i, f};
+}
+function smooth01(t){ return t*t*(3-2*t); }
+function bmix(key, B){ 
+  const va=B.a[key], vb=B.b[key];
+  if (typeof va==='string') return mixHex(va,vb,B.t);
+  return lerp(va,vb,B.t);
+}
+
+/* ============ TERRAIN ============ */
+function groundY(x){
+  const B = biomeAt(x);
+  const amp = bmix('amp',B);
+  return 196 + (fbm1(x*0.004)-0.5)*amp + (fbm1(x*0.017+40)-0.5)*amp*0.35;
+}
+
+/* ============ WORLD OBJECTS ============ */
+let letters=[], obstacles=[];
+function buildWorld(){
+  letters=[]; obstacles=[];
+  for(let i=0;i<N_LETTERS;i++){
+    const x = WORLD*(i+1)/(N_LETTERS+1) + (h1i(i*7)-0.5)*600;
+    letters.push({x, got:false, phase:h1i(i)*6});
+  }
+  // obstacles: skip near start/end, spaced out, typed by biome
+  let x = 900;
+  while(x < WORLD-1200){
+    x += 950 + h1i(x)*1100;
+    const B = biomeAt(x);
+    if (B.a.sea && B.t<0.5) { continue; }           // keep the beach breezy
+    const r = h1i(x*3);
+    const type = r<0.5?'rock':(r<0.8?'log':'bush');
+    const w = type==='log'?24:16, h = 10;
+    obstacles.push({x, w, h, type});
+  }
+}
+
+/* ============ SPRITES: characters ============ */
+// 16x24 pixel character, drawn with rects. frame: 0..3 walk cycle
+function drawChar(g, c, frame, airborne, scale=1){
+  const P=(x,y,w,h,col)=>{ g.fillStyle=col; g.fillRect(x*scale,y*scale,w*scale,h*scale); };
+  // legs (walk cycle: alternate stride)
+  const strides=[[0,0],[1,-1],[0,0],[-1,1]];
+  let [lA,lB] = airborne? [2,-2] : strides[frame];
+  P(4+lA,18,3,6,c.pants); P(9+lB,18,3,6,c.pants);
+  P(3+lA,23,4,1,'#4a423c'); P(8+lB,23,4,1,'#4a423c');       // shoes
+  // torso
+  P(3,10,10,8,c.shirt);
+  P(3,10,10,2,c.shirt2);                                     // collar shading
+  if (c.emblem){ P(5,13,2,1,'#f7d117'); P(5,14,2,1,'#0033a0'); P(5,15,2,1,'#ce1126'); }
+  // arms (swing opposite legs)
+  const aA = airborne? -3 : -lA, aB = airborne? -3 : -lB;
+  P(1,11+aA*0.0,2,6,c.shirt); P(13,11,2,6,c.shirt);
+  P(1,16+(airborne?-2:lA),2,2,c.skin); P(13,16+(airborne?-2:lB),2,2,c.skin); // hands
+  // head
+  P(4,2,8,7,c.skin);
+  // hair
+  P(4,0,8,3,c.hair); P(3,1,1,4,c.hair); P(12,1,1,4,c.hair);
+  if (c.longHair){ P(12,3,2,10,c.hair); P(3,3,1,6,c.hair); }
+  else { P(12,3,1,2,c.hair); }
+  // glasses
+  P(4,4,3,2,'rgba(30,30,40,0.85)'); P(9,4,3,2,'rgba(30,30,40,0.85)'); P(7,4,2,1,'#22222a');
+  // mouth
+  P(7,7,2,1,'#a06a55');
+}
+
+// card avatars
+function drawCard(cv,c){
+  const g=cv.getContext('2d');
+  g.clearRect(0,0,16,24);
+  drawChar(g,c,0,false,1);
+}
+drawCard(document.querySelector('#card-stephen canvas'),CHARS.stephen);
+drawCard(document.querySelector('#card-andrea canvas'),CHARS.andrea);
+
+/* ============ INPUT ============ */
+const keys={};
+let wantJump=false;
+addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===' '){wantJump=true;e.preventDefault();}
+  if(e.key==='Escape'||e.key.toLowerCase()==='p') setPaused(!paused);
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+const touchState={left:false,right:false};
+function bindBtn(id,down,up){
+  const el=document.getElementById(id);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();down();});
+  el.addEventListener('pointerup',e=>{e.preventDefault();up&&up();});
+  el.addEventListener('pointerleave',()=>{up&&up();});
+}
+bindBtn('btn-left', ()=>touchState.left=true,  ()=>touchState.left=false);
+bindBtn('btn-right',()=>touchState.right=true, ()=>touchState.right=false);
+bindBtn('btn-jump', ()=>wantJump=true, null);
+if (('ontouchstart' in window) || navigator.maxTouchPoints>0)
+  document.getElementById('touch-ui').classList.add('on');
+
+/* ============ GAME STATE ============ */
+const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+ctx.imageSmoothingEnabled=false;
+let me=null, partnerC=null, started=false, meeting=false, meetT=0;
+let px=120, pvy=0, pJumpY=0, facing=1, animT=0, collected=0;
+let lastBiome=-1, biomeTimer=null, toastTimer=null;
+let heartsFx=[], parts=[];   // particles
+let paused=false;
+function setPaused(v){
+  if(!started || meeting) return;
+  paused=v;
+  document.getElementById('pause').classList.toggle('on',v);
+}
+document.getElementById('pause-btn').addEventListener('click',()=>setPaused(true));
+document.getElementById('resume').addEventListener('click',()=>setPaused(false));
+document.getElementById('restart').addEventListener('click',()=>location.reload());
+
+document.getElementById('card-stephen').addEventListener('click',()=>choose('stephen'));
+document.getElementById('card-andrea').addEventListener('click',()=>choose('andrea'));
+document.querySelectorAll('.card').forEach(c=>c.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' ') c.click();
+}));
+function choose(who){
+  if(started) return;
+  me = CHARS[who];
+  partnerC = CHARS[who==='stephen'?'andrea':'stephen'];
+  biomeOrder = (who==='stephen') ? BIOMES : [...BIOMES].reverse();
+  buildWorld();
+  document.getElementById('title').classList.add('hidden');
+  document.getElementById('hud').classList.add('on');
+  document.getElementById('pause-btn').classList.add('on');
+  started=true;
+}
+document.getElementById('again').addEventListener('click',()=>location.reload());
+
+function showBiomeCard(name){
+  const el=document.getElementById('biome-card');
+  el.textContent=name;
+  el.classList.add('on');
+  clearTimeout(biomeTimer);
+  biomeTimer=setTimeout(()=>el.classList.remove('on'), 2600);
+}
+function showToast(html, ms){
+  const el=document.getElementById('toast');
+  el.innerHTML=html; el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('on'), ms);
+}
+
+/* ============ DECOR DRAWING ============ */
+function drawPine(g,x,y,s){
+  g.fillStyle='#3a2a1c'; g.fillRect(x-1,y-6*s,2,6*s);
+  g.fillStyle='#24402e';
+  for(let k=0;k<3;k++){
+    const w=(8-k*2)*s;
+    g.fillRect(x-w/2, y-6*s-(k+1)*4*s, w, 4*s);
+  }
+}
+function drawCactus(g,x,y,s){
+  g.fillStyle='#3f7a3a';
+  g.fillRect(x-1,y-12*s,3,12*s);
+  g.fillRect(x-5,y-8*s,4,2); g.fillRect(x-5,y-11*s,2,4);
+  g.fillRect(x+2,y-6*s,4,2); g.fillRect(x+4,y-9*s,2,4);
+}
+function drawPalm(g,x,y,s){
+  g.fillStyle='#7a5a38';
+  for(let k=0;k<10*s;k++) g.fillRect(x+Math.round(Math.sin(k*0.25)*2), y-k, 2,1);
+  g.fillStyle='#2f7a45';
+  const ty=y-10*s;
+  for(const dx of [-7,-4,4,7]){ g.fillRect(x+(dx<0?dx:1), ty-2+Math.abs(dx)/3, Math.abs(dx), 2); }
+  g.fillRect(x-2,ty-4,5,3);
+}
+function drawRockDecor(g,x,y,s){
+  g.fillStyle='#6d6d78'; g.fillRect(x-4*s,y-3*s,8*s,3*s);
+  g.fillStyle='#8a8a95'; g.fillRect(x-2*s,y-5*s,5*s,3*s);
+}
+function drawGrassTuft(g,x,y){
+  g.fillStyle='#b89a44';
+  g.fillRect(x-2,y-3,1,3); g.fillRect(x,y-4,1,4); g.fillRect(x+2,y-3,1,3);
+}
+function drawLamp(g,x,y){
+  g.fillStyle='#2a2a34'; g.fillRect(x-1,y-22,2,22); g.fillRect(x-4,y-22,8,2);
+  g.fillStyle='#ffd98a'; g.fillRect(x-2,y-20,4,3);
+  const grd=g.createRadialGradient(x,y-18,1,x,y-18,14);
+  grd.addColorStop(0,'rgba(255,220,140,0.25)'); grd.addColorStop(1,'rgba(255,220,140,0)');
+  g.fillStyle=grd; g.beginPath(); g.arc(x,y-18,14,0,7); g.fill();
+}
+
+/* ============ MAIN LOOP ============ */
+let last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min((now-last)/1000,0.05); last=now;
+  if(paused) return;
+  animT+=dt;
+
+  /* ---------- update ---------- */
+  if(started && !meeting){
+    let mv=0;
+    if(keys['a']||keys['arrowleft']||touchState.left) mv-=1;
+    if(keys['d']||keys['arrowright']||touchState.right) mv+=1;
+    const spd=WALK;
+    let nx = px + mv*spd*dt;
+    if(mv) facing = mv;
+    // obstacle blocking (jump over them)
+    for(const o of obstacles){
+      if (pJumpY > -o.h) {  // not high enough
+        if (px <= o.x-8 && nx > o.x-8) nx = o.x-8;
+        if (px >= o.x+o.w+8 && nx < o.x+o.w+8) nx = o.x+o.w+8;
+      }
+    }
+    px = clamp(nx, 60, WORLD-60);
+    // jump physics (pJumpY <= 0 above ground)
+    const grounded = pJumpY>=0;
+    if (wantJump && grounded){ pvy=-JUMP_V; pJumpY=-0.01; }
+    wantJump=false;
+    if (pJumpY<0 || pvy<0){
+      pJumpY += pvy*dt; pvy += GRAV*dt;
+      if (pJumpY>=0){ pJumpY=0; pvy=0; }
+    }
+    // letters
+    for(const L of letters){
+      if(L.got) continue;
+      if(Math.abs(px-L.x)<22 && pJumpY>-60){
+        L.got=true; collected++;
+        document.getElementById('letters-count').textContent=collected;
+        const note=NOTES[collected-1];
+        showToast(note?`&#8220;${note}&#8221;`:`&#9993; ${collected}/${N_LETTERS}`, note?5000:1800);
+        for(let k=0;k<12;k++) heartsFx.push({gold:true,x:L.x,y:groundY(L.x)-44,vx:(Math.random()-0.5)*60,vy:-30-Math.random()*60,life:1.3});
+      }
+    }
+    // biome card
+    const bi = biomeAt(px);
+    const active = bi.t>0.5? bi.idx+1 : bi.idx;
+    if(active!==lastBiome){ lastBiome=active; showBiomeCard(biomeOrder[active].name); }
+    // meet
+    if (px > WORLD-130) startMeeting();
+  }
+  if (meeting){
+    meetT+=dt;
+    // walk them together
+    const target=WORLD-116;
+    if (px<target) px=Math.min(target,px+50*dt);
+    if (Math.random()<dt*3) heartsFx.push({x:WORLD-88+(Math.random()-0.5)*30,
+      y:groundY(WORLD-88)-40-Math.random()*20,vx:(Math.random()-0.5)*20,vy:-30-Math.random()*30,life:2});
+  }
+
+  /* ---------- render ---------- */
+  const camX = clamp(px-VW*0.35, 0, WORLD-VW);
+  const B = biomeAt(px);
+  const prog = px/WORLD;
+
+  // sky
+  const grd=ctx.createLinearGradient(0,0,0,VH);
+  grd.addColorStop(0,bmix('sky0',{a:{sky0:B.a.sky[0]},b:{sky0:B.b.sky[0]},t:B.t}));
+  grd.addColorStop(1,bmix('sky0',{a:{sky0:B.a.sky[1]},b:{sky0:B.b.sky[1]},t:B.t}));
+  ctx.fillStyle=grd; ctx.fillRect(0,0,VW,VH);
+
+  // stars (fade in by biome)
+  const starA=bmix('stars',B);
+  if(starA>0.02){
+    ctx.fillStyle='#fff';
+    for(let i=0;i<70;i++){
+      const sx=(h1i(i*11)*VW*3 - camX*0.05)%VW, sy=h1i(i*7)*130;
+      const tw=0.4+0.6*Math.abs(Math.sin(animT*1.5+i));
+      ctx.globalAlpha=starA*tw*0.9;
+      ctx.fillRect((sx+VW)%VW, sy, i%9===0?2:1, i%9===0?2:1);
+    }
+    ctx.globalAlpha=1;
+  }
+  // sun / moon
+  const sunX = VW*0.82 - prog*VW*0.6, sunY = 46 + prog*26;
+  ctx.fillStyle = prog<0.75 ? '#fff3c8' : '#e8e8f5';
+  ctx.beginPath(); ctx.arc(sunX,sunY, prog<0.75?11:8, 0, 7); ctx.fill();
+  ctx.globalAlpha=0.25; ctx.beginPath(); ctx.arc(sunX,sunY, prog<0.75?18:13,0,7); ctx.fill();
+  ctx.globalAlpha=1;
+
+  // far parallax (mountains or skyline)
+  const farC=bmix('far',B);
+  ctx.fillStyle=farC;
+  const cityW = cityWeight(B);
+  if (cityW<0.99){
+    for(let x=0;x<VW;x++){
+      const wx=(camX*0.22+x);
+      const hgt=58+fbm1(wx*0.006+5)*66;
+      ctx.fillRect(x, 210-hgt, 1, hgt+60);
+    }
+  }
+  if (cityW>0.01) drawSkyline(ctx,camX,cityW);
+
+  // mid parallax hills
+  ctx.fillStyle=bmix('mid',B);
+  for(let x=0;x<VW;x++){
+    const wx=(camX*0.5+x);
+    const hgt=30+fbm1(wx*0.008+50)*46;
+    ctx.fillRect(x, 232-hgt, 1, hgt+40);
+  }
+  // sea band for coast biome
+  const seaW = seaWeight(B);
+  if(seaW>0.01){
+    ctx.globalAlpha=seaW;
+    ctx.fillStyle='#3f7aa8';
+    ctx.fillRect(0,168,VW,50);
+    ctx.fillStyle='rgba(255,255,255,0.35)';
+    for(let i=0;i<26;i++){
+      const wx=(h1i(i*17)*3000 + i*167 - camX*0.7 + animT*14)% (VW+40) -20;
+      ctx.fillRect(wx, 172+ (i%5)*9, 8+ (i%3)*5, 1);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // ground
+  const gTop=bmix('ground',B), gDirt=bmix('dirt',B);
+  for(let x=0;x<VW;x++){
+    const wx=camX+x, gy=groundY(wx);
+    ctx.fillStyle=gTop; ctx.fillRect(x,gy,1,4);
+    ctx.fillStyle=gDirt; ctx.fillRect(x,gy+4,1,VH-gy);
+    if (((wx|0)%7)===0){ ctx.fillStyle='rgba(0,0,0,0.08)'; ctx.fillRect(x,gy+5+((wx*13)%17|0),1,2); }
+  }
+
+  // decor (deterministic per 90px cell)
+  for(let cell=Math.floor(camX/90)-1; cell<Math.floor((camX+VW)/90)+1; cell++){
+    const r=h1i(cell*31);
+    if (r<0.45) continue;
+    const wx=cell*90 + r*70, sx=wx-camX, gy=groundY(wx);
+    const bb=biomeAt(wx);
+    const which = bb.t>0.5?bb.b:bb.a;
+    const s=0.8+h1i(cell*7)*0.7;
+    if(which.decor==='pine') drawPine(ctx,sx,gy,s);
+    else if(which.decor==='cactus') drawCactus(ctx,sx,gy,s);
+    else if(which.decor==='palm'||which.decor==='palmwild') drawPalm(ctx,sx,gy,s);
+    else if(which.decor==='rock') drawRockDecor(ctx,sx,gy,s);
+    else if(which.decor==='grass') drawGrassTuft(ctx,sx,gy);
+    else if(which.decor==='lamp' && cell%2===0) drawLamp(ctx,sx,gy);
+  }
+
+  // obstacles
+  for(const o of obstacles){
+    const sx=o.x-camX;
+    if(sx<-40||sx>VW+40) continue;
+    const gy=groundY(o.x);
+    if(o.type==='rock'){
+      ctx.fillStyle='#6d6d78'; ctx.fillRect(sx, gy-o.h, o.w, o.h);
+      ctx.fillStyle='#8a8a95'; ctx.fillRect(sx+3, gy-o.h+2, o.w-8, o.h-6);
+    } else if(o.type==='log'){
+      ctx.fillStyle='#6e5138'; ctx.fillRect(sx, gy-o.h, o.w, o.h);
+      ctx.fillStyle='#8a6a48'; ctx.fillRect(sx, gy-o.h+3, o.w, 3);
+      ctx.fillStyle='#54402c'; ctx.fillRect(sx+o.w-4, gy-o.h, 4, o.h);
+    } else {
+      ctx.fillStyle='#3f6e3a'; ctx.fillRect(sx+2, gy-o.h, o.w-4, o.h);
+      ctx.fillStyle='#57904b'; ctx.fillRect(sx, gy-o.h+3, o.w, o.h-6);
+    }
+  }
+
+  // letters
+  for(const L of letters){
+    if(L.got) continue;
+    const sx=L.x-camX;
+    if(sx<-30||sx>VW+30) continue;
+    const gy=groundY(L.x)-40 + Math.sin(animT*2.2+L.phase)*4;
+    ctx.globalAlpha=0.4+0.2*Math.sin(animT*3+L.phase);
+    ctx.fillStyle='#ffd9e4';
+    ctx.beginPath(); ctx.arc(sx+6, gy+5, 11, 0, 7); ctx.fill();
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#fdf6ec'; ctx.fillRect(sx,gy,12,9);
+    ctx.strokeStyle='#c9b8a4'; ctx.lineWidth=1; ctx.strokeRect(sx+0.5,gy+0.5,11,8);
+    ctx.beginPath(); ctx.moveTo(sx,gy); ctx.lineTo(sx+6,gy+5); ctx.lineTo(sx+12,gy); ctx.stroke();
+    ctx.fillStyle='#e8899a'; ctx.fillRect(sx+5,gy+4,2,2);
+  }
+
+  if(started){
+    // partner waiting at the end (beacon + idle)
+    const pxr = WORLD-88, sxr=pxr-camX;
+    if(sxr>-40 && sxr<VW+40){
+      const gy=groundY(pxr);
+      if(!meeting){
+        const bg=ctx.createLinearGradient(0,gy-120,0,gy);
+        bg.addColorStop(0,'rgba(255,217,228,0)');
+        bg.addColorStop(1,'rgba(255,217,228,0.3)');
+        ctx.fillStyle=bg; ctx.fillRect(sxr-2,gy-120,20,120);
+      }
+      ctx.save();
+      ctx.translate(sxr, gy-24 + (meeting?0:Math.abs(Math.sin(animT*2.2))*-1.5));
+      drawChar(ctx, partnerC, meeting?0:(Math.floor(animT*3)%2?0:2), false, 1);
+      ctx.restore();
+    }
+    // player
+    const gy=groundY(px);
+    const moving=(keys['a']||keys['d']||keys['arrowleft']||keys['arrowright']||touchState.left||touchState.right)&&!meeting;
+    const frameI=moving? Math.floor(animT*10)%4 : 0;
+    ctx.save();
+    ctx.translate(px-camX, gy-24+pJumpY);
+    if(facing>0){ ctx.translate(16,0); ctx.scale(-1,1); }
+    drawChar(ctx, me, frameI, pJumpY<-2, 1);
+    ctx.restore();
+    // Stephen brings red flowers
+    if(meeting && meetT>0.9){
+      const k=Math.min(1,(meetT-0.9)/0.5);
+      const stephenIsMe = (me===CHARS.stephen);
+      if(stephenIsMe){
+        drawBouquet(ctx, px-camX+16, gy-13, k);          // held out to the right
+      } else {
+        drawBouquet(ctx, (WORLD-88)-camX-6, groundY(WORLD-88)-13, k); // held out to the left
+      }
+    }
+  }
+
+  // ambient particles by biome
+  spawnParticles(B, camX, dt);
+  ctx.save();
+  for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt;
+    if(p.life<=0||p.y>VH){ parts.splice(i,1); continue; }
+    ctx.globalAlpha=Math.min(1,p.life)*p.a;
+    ctx.fillStyle=p.col;
+    ctx.fillRect(p.x-camX*p.par - Math.floor(camX*p.par/VW)*-0, p.y, p.s, p.s);
+  }
+  ctx.restore(); ctx.globalAlpha=1;
+
+  // hearts fx
+  for(let i=heartsFx.length-1;i>=0;i--){
+    const hh=heartsFx[i];
+    hh.x+=hh.vx*dt; hh.y+=hh.vy*dt; hh.vy-=10*dt; hh.life-=dt;
+    if(hh.life<=0){heartsFx.splice(i,1);continue;}
+    ctx.globalAlpha=Math.min(1,hh.life);
+    const sx=hh.x-camX, sy=hh.y;
+    if(hh.gold){
+      ctx.fillStyle='#ffdf8a';
+      ctx.fillRect(sx,sy,2,2); ctx.fillRect(sx+1,sy-1,0.9,1); ctx.fillRect(sx+1,sy+2,0.9,1);
+    } else {
+      ctx.fillStyle='#ff7d9c';
+      ctx.fillRect(sx,sy,2,2); ctx.fillRect(sx+3,sy,2,2);
+      ctx.fillRect(sx,sy+1,5,2); ctx.fillRect(sx+1,sy+3,3,1); ctx.fillRect(sx+2,sy+4,1,1);
+    }
+  }
+  ctx.globalAlpha=1;
+
+  // HUD distance
+  if(started){
+    const km=Math.max(0,Math.ceil((1-px/WORLD)*TOTAL_KM));
+    document.getElementById('dist').innerHTML =
+      km>40? `<b>${km.toLocaleString()} km</b> to ${partnerC.name}` : `${partnerC.name} is right there…`;
+  }
+}
+requestAnimationFrame(frame);
+
+function cityWeight(B){
+  let w=0;
+  if(B.a.city) w+=1-B.t;
+  if(B.b.city) w+=B.t;
+  return w;
+}
+function seaWeight(B){
+  let w=0;
+  if(B.a.sea) w+=1-B.t;
+  if(B.b.sea) w+=B.t;
+  return w;
+}
+function drawSkyline(g,camX,alpha){
+  g.globalAlpha=alpha;
+  for(let i=0;i<26;i++){
+    const bw=18+h1i(i*5)*26;
+    const bx=((i*46 - camX*0.22) % (VW+60));
+    const sx=bx<-60? bx+VW+60 : bx;
+    const bh=40+h1i(i*9)*80;
+    g.fillStyle='#20254a';
+    g.fillRect(sx-30, 210-bh, bw, bh+60);
+    // lit windows
+    g.fillStyle='rgba(255,214,140,0.8)';
+    for(let wy=0; wy<bh-8; wy+=8){
+      for(let wxp=3; wxp<bw-4; wxp+=6){
+        if(h1i(i*97+wy*13+wxp*7)>0.55) g.fillRect(sx-30+wxp, 214-bh+wy, 2, 3);
+      }
+    }
+  }
+  g.globalAlpha=1;
+}
+
+function spawnParticles(B, camX, dt){
+  const which = B.t>0.5? B.b : B.a;
+  const type=which.part;
+  if(type==='none') return;
+  const rate = type==='firefly'? 3 : 14;
+  if(Math.random()>rate*dt) return;
+  if(type==='snow') parts.push({x:camX+Math.random()*VW, y:-4, vx:-8+Math.random()*10,
+    vy:22+Math.random()*18, s:1, col:'#fff', a:0.9, life:12, par:0});
+  else if(type==='dust') parts.push({x:camX+VW+4, y:150+Math.random()*80, vx:-50-Math.random()*40,
+    vy:-4+Math.random()*8, s:1, col:'#e8cf98', a:0.6, life:8, par:0});
+  else if(type==='leaf') parts.push({x:camX+Math.random()*VW, y:-4, vx:-14+Math.random()*20,
+    vy:26+Math.random()*14, s:2, col:'#57a04b', a:0.8, life:11, par:0});
+  else if(type==='firefly') parts.push({x:camX+Math.random()*VW, y:140+Math.random()*70,
+    vx:-6+Math.random()*12, vy:-4+Math.random()*8, s:1, col:'#ffe9a0', a:0.9, life:4, par:0});
+}
+
+/* ============ FLOWERS ============ */
+function drawBouquet(g, x, y, k){       // k: 0..1 pop-up progress
+  const oy = (1-k)*5;
+  g.save(); g.globalAlpha=k;
+  // wrap
+  g.fillStyle='#e8d9b8';
+  g.fillRect(x, y+3-oy, 5, 3); g.fillRect(x+1, y+6-oy, 3, 1);
+  // stems
+  g.fillStyle='#2f7a45';
+  g.fillRect(x+2, y-1-oy, 1, 5); g.fillRect(x, y-oy, 1, 4); g.fillRect(x+4, y-oy, 1, 4);
+  // red blooms
+  g.fillStyle='#d0342c';
+  g.fillRect(x-1, y-3-oy, 2, 2); g.fillRect(x+2, y-4-oy, 2, 2); g.fillRect(x+4, y-3-oy, 2, 2);
+  g.fillStyle='#ff6a5f';
+  g.fillRect(x-1, y-3-oy, 1, 1); g.fillRect(x+2, y-4-oy, 1, 1); g.fillRect(x+4, y-3-oy, 1, 1);
+  g.restore();
+}
+
+/* ============ MEETING ============ */
+function startMeeting(){
+  if(meeting) return;
+  meeting=true; meetT=0;
+  document.getElementById('touch-ui').classList.remove('on');
+  document.getElementById('pause-btn').classList.remove('on');
+  const meName = me.name, youName = partnerC.name;
+  document.getElementById('meet-title').innerHTML=`${meName} <em>&amp;</em> ${youName}`;
+  document.getElementById('meet-text').innerHTML =
+    `Nice to meet you.&nbsp;<svg class="pixheart" viewBox="0 0 7 6" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">`+
+    `<g fill="#ff7d9c"><rect x="1" y="0" width="2" height="1"/><rect x="4" y="0" width="2" height="1"/>`+
+    `<rect x="0" y="1" width="7" height="2"/><rect x="1" y="3" width="5" height="1"/>`+
+    `<rect x="2" y="4" width="3" height="1"/><rect x="3" y="5" width="1" height="1"/></g></svg>`;
+  const meetEl=document.getElementById('meet');
+  setTimeout(()=>{ meetEl.classList.add('on');
+    setTimeout(()=>meetEl.classList.add('vis'),100); }, 2200);
+}
+})();
+</script>
+</body>
+</html>
